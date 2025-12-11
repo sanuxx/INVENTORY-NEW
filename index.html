@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS | Enterprise Hotel Inventory System</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/alasql@1.7.3/dist/alasql.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-body: #0f172a;
+            --bg-glass: rgba(30, 41, 59, 0.7);
+            --bg-card: rgba(51, 65, 85, 0.4);
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.4);
+            --accent: #8b5cf6;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --font-main: 'Inter', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+        
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-body);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.08) 0%, transparent 25%),
+                radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 25%);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* LAYOUT */
+        #sidebar {
+            width: 260px;
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            border-right: 1px solid var(--border-glass);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+            z-index: 10;
+        }
+
+        #main-content {
+            flex: 1;
+            overflow-y: auto;
+            position: relative;
+            padding: 2rem;
+            scroll-behavior: smooth;
+        }
+
+        /* NAVIGATION */
+        .logo {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 2.5rem;
+            display: flex; align-items: center; gap: 12px;
+            text-shadow: 0 0 15px var(--primary-glow);
+        }
+        
+        .nav-item {
+            display: flex; align-items: center;
+            padding: 0.85rem 1rem;
+            color: var(--text-muted);
+            text-decoration: none;
+            border-radius: 8px;
+            margin-bottom: 0.4rem;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: rgba(59, 130, 246, 0.1);
+            color: white;
+            border-color: rgba(59, 130, 246, 0.2);
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.05);
+        }
+        .nav-item i { width: 24px; text-align: center; margin-right: 8px; }
+
+        /* SECTIONS */
+        .section { display: none; animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1 { font-size: 1.8rem; margin-bottom: 1.5rem; font-weight: 600; letter-spacing: -0.5px; }
+        h2 { font-size: 1.1rem; margin-bottom: 1rem; color: var(--text-main); font-weight: 500; }
+
+        /* CARDS & GRID */
+        .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+        
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border-glass);
+            border-radius: 12px;
+            padding: 1.5rem;
+            position: relative;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        /* KPI CARDS */
+        .stat-card h3 { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; }
+        .stat-card .value { font-size: 1.8rem; font-weight: 700; color: white; }
+        .stat-card .icon { position: absolute; top: 1.5rem; right: 1.5rem; font-size: 1.4rem; opacity: 0.6; }
+
+        /* BUTTONS */
+        .btn {
+            padding: 0.6rem 1.2rem; border-radius: 6px; border: none; cursor: pointer;
+            font-weight: 500; font-family: var(--font-main); transition: all 0.2s;
+            display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem;
+        }
+        .btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 12px var(--primary-glow); }
+        .btn-primary:hover { background: #2563eb; transform: translateY(-1px); }
+        
+        .btn-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
+        
+        .btn-success { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .btn-success:hover { background: rgba(16, 185, 129, 0.25); }
+
+        .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+
+        /* TABLES */
+        .table-container { width: 100%; overflow-x: auto; border-radius: 8px; border: 1px solid var(--border-glass); background: rgba(15, 23, 42, 0.3); }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border-glass); }
+        th { background: rgba(30, 41, 59, 0.9); color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; font-weight: 600; }
+        tr:hover { background: rgba(255, 255, 255, 0.02); }
+        
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; display: inline-block; }
+        .badge-low { background: rgba(239, 68, 68, 0.2); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .badge-ok { background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.2); }
+        .badge-pending { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+
+        /* FORMS */
+        .form-control {
+            width: 100%; padding: 0.7rem; background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-glass); border-radius: 6px; color: white;
+            font-family: var(--font-main); transition: border-color 0.2s;
+        }
+        .form-control:focus { border-color: var(--primary); }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 0.4rem; color: var(--text-muted); font-size: 0.85rem; }
+
+        /* MODAL */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+            z-index: 100; display: none; justify-content: center; align-items: center;
+        }
+        .modal {
+            background: #1e293b; width: 500px; max-width: 95%;
+            border-radius: 12px; padding: 2rem; border: 1px solid var(--border-glass);
+            animation: slideUp 0.3s ease; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* TOAST */
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 10px; }
+        .toast {
+            background: #1e293b; color: white; padding: 1rem 1.5rem;
+            border-radius: 8px; border-left: 4px solid var(--primary);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            animation: slideInRight 0.3s ease; border: 1px solid var(--border-glass);
+        }
+        @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+    <nav id="sidebar">
+        <div class="logo"><i class="fa-solid fa-cube"></i> NEXUS HIMS</div>
+        <div onclick="router('dashboard')" class="nav-item active"><i class="fa-solid fa-chart-line"></i> Dashboard</div>
+        <div onclick="router('inventory')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Inventory</div>
+        <div onclick="router('recipes')" class="nav-item"><i class="fa-solid fa-utensils"></i> Recipes & Costing</div>
+        <div onclick="router('purchasing')" class="nav-item"><i class="fa-solid fa-cart-shopping"></i> Purchasing</div>
+        <div onclick="router('receiving')" class="nav-item"><i class="fa-solid fa-truck-ramp-box"></i> Receiving</div>
+        <div onclick="router('reports')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Reports</div>
+        <div onclick="router('integrations')" class="nav-item"><i class="fa-solid fa-network-wired"></i> Integrations</div>
+        <div onclick="router('settings')" class="nav-item"><i class="fa-solid fa-gear"></i> Settings</div>
+    </nav>
+
+    <main id="main-content">
+        
+        <section id="dashboard" class="section active">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+                <h1>Dashboard</h1>
+                <div style="color:var(--success); font-size:0.85rem; display:flex; align-items:center; gap:6px;">
+                    <i class="fa-solid fa-circle fa-beat-fade" style="font-size:8px;"></i> System Operational
+                </div>
+            </div>
+
+            <div class="grid-4">
+                <div class="card stat-card">
+                    <h3>Inventory Value</h3>
+                    <div class="value" id="kpi-value">$0.00</div>
+                    <div class="icon" style="color:var(--primary);"><i class="fa-solid fa-vault"></i></div>
+                </div>
+                <div class="card stat-card">
+                    <h3>30-Day Revenue</h3>
+                    <div class="value" id="kpi-revenue">$0.00</div>
+                    <div class="icon" style="color:var(--success);"><i class="fa-solid fa-dollar-sign"></i></div>
+                </div>
+                <div class="card stat-card">
+                    <h3>Low Stock Items</h3>
+                    <div class="value" id="kpi-lowstock">0</div>
+                    <div class="icon" style="color:var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                </div>
+                <div class="card stat-card">
+                    <h3>Waste (30 Days)</h3>
+                    <div class="value" id="kpi-waste">0</div>
+                    <div class="icon" style="color:var(--warning);"><i class="fa-solid fa-trash-can"></i></div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <h2>Operations Simulator</h2>
+                    <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:1rem;">Click to simulate real-world hotel events.</p>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <button class="btn btn-success" onclick="Sim.sale()"><i class="fa-solid fa-cash-register"></i> Simulate Sale</button>
+                        <button class="btn btn-primary" onclick="Sim.checkIn()"><i class="fa-solid fa-bed"></i> Simulate Check-In</button>
+                        <button class="btn btn-danger" onclick="Sim.waste()"><i class="fa-solid fa-dumpster"></i> Simulate Waste</button>
+                        <button class="btn" style="background:var(--accent); color:white;" onclick="Sim.delivery()"><i class="fa-solid fa-truck"></i> Simulate Delivery</button>
+                    </div>
+                </div>
+                <div class="card">
+                    <h2>Inventory by Category</h2>
+                    <div style="height:200px"><canvas id="chart-cat-dist"></canvas></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Live Transaction Feed</h2>
+                <div class="table-container" style="max-height:300px; overflow-y:auto;">
+                    <table id="dash-tx-table">
+                        <thead><tr><th>Type</th><th>Details</th><th>Amount</th><th>Time</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="inventory" class="section">
+            <div style="display:flex; justify-content:space-between; margin-bottom:1rem;">
+                <h1>Inventory Management</h1>
+                <button class="btn btn-primary" onclick="UI.openItemModal()"><i class="fa-solid fa-plus"></i> Add Item</button>
+            </div>
+            
+            <div class="card">
+                <input type="text" id="inv-search" class="form-control" placeholder="Search items by name..." style="margin-bottom:1rem;" onkeyup="UI.renderInventory()">
+                <div class="table-container">
+                    <table id="inv-table">
+                        <thead><tr><th>Name</th><th>Category</th><th>Qty</th><th>Unit</th><th>Cost</th><th>Value</th><th>Status</th><th>Action</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="recipes" class="section">
+            <h1>Recipe & Costing</h1>
+            <div class="grid-2">
+                <div class="card">
+                    <h2>Menu Items</h2>
+                    <div class="table-container">
+                        <table id="recipe-table">
+                            <thead><tr><th>Recipe</th><th>Sell Price</th><th>Cost</th><th>Margin %</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card">
+                    <h2>Cost Breakdown</h2>
+                    <div id="recipe-details" style="color:var(--text-muted); font-size:0.9rem;">
+                        Select a recipe to view ingredients and profit analysis.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="purchasing" class="section">
+            <div style="display:flex; justify-content:space-between; margin-bottom:1rem;">
+                <h1>Purchase Orders</h1>
+                <button class="btn btn-primary" onclick="Logic.createAutoPO()"><i class="fa-solid fa-robot"></i> Auto-Generate POs</button>
+            </div>
+            <div class="card">
+                <div class="table-container">
+                    <table id="po-table">
+                        <thead><tr><th>PO #</th><th>Supplier</th><th>Items</th><th>Total Cost</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="receiving" class="section">
+            <h1>Receiving Dock</h1>
+            <div class="card" style="max-width:500px">
+                <h2>Manual Receive</h2>
+                <div class="form-group">
+                    <label>Select Item</label>
+                    <select id="rec-item-select" class="form-control"></select>
+                </div>
+                <div class="form-group">
+                    <label>Quantity</label>
+                    <input type="number" id="rec-qty" class="form-control" min="1">
+                </div>
+                <button class="btn btn-success" onclick="Logic.manualReceive()">Confirm Receipt</button>
+            </div>
+        </section>
+
+        <section id="reports" class="section">
+            <h1>Reports & Analytics</h1>
+            <div class="grid-2">
+                <div class="card">
+                    <h2>Revenue Trend (Last 7 Days)</h2>
+                    <div style="height:250px"><canvas id="chart-sales"></canvas></div>
+                </div>
+                <div class="card">
+                    <h2>Waste Analysis</h2>
+                    <div style="height:250px"><canvas id="chart-waste"></canvas></div>
+                </div>
+            </div>
+            <div class="card">
+                <h2>Full Transaction Log</h2>
+                <div class="table-container">
+                    <table id="report-table">
+                        <thead><tr><th>ID</th><th>Type</th><th>Details</th><th>Amount</th><th>Date</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="integrations" class="section">
+            <h1>Integrations</h1>
+            <div class="grid-2" id="integrations-list"></div>
+        </section>
+
+        <section id="settings" class="section">
+            <h1>System Settings</h1>
+            <div class="card" style="max-width:600px">
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:1rem 0; border-bottom:1px solid var(--border-glass);">
+                    <div>
+                        <strong>Export Database</strong>
+                        <p style="font-size:0.8rem; color:var(--text-muted)">Download current inventory as CSV.</p>
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="Logic.exportCSV()">Export CSV</button>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:1rem 0;">
+                    <div>
+                        <strong style="color:var(--danger)">Factory Reset</strong>
+                        <p style="font-size:0.8rem; color:var(--text-muted)">Wipe all data and restore dummy data.</p>
+                    </div>
+                    <button class="btn btn-danger btn-sm" onclick="App.resetDB()">Reset System</button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="toast-container"></div>
+
+    <div id="modal-item" class="modal-overlay">
+        <div class="modal">
+            <h2 id="modal-title">Add Inventory Item</h2>
+            <form onsubmit="Logic.saveItem(event)">
+                <input type="hidden" name="id" id="item-id">
+                <div class="form-group"><label>Name</label><input type="text" name="name" id="item-name" class="form-control" required></div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px;">
+                    <div class="form-group"><label>Category</label>
+                        <select name="category" id="item-category" class="form-control">
+                            <option>Food</option><option>Beverage</option><option>Housekeeping</option><option>Linen</option><option>Maintenance</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Supplier</label><select name="supplier" id="item-supplier" class="form-control"></select></div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px;">
+                    <div class="form-group"><label>Qty</label><input type="number" name="qty" id="item-qty" class="form-control" required></div>
+                    <div class="form-group"><label>Unit</label><input type="text" name="unit" id="item-unit" class="form-control" placeholder="kg, pcs..." required></div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px;">
+                    <div class="form-group"><label>Cost ($)</label><input type="number" step="0.01" name="cost" id="item-cost" class="form-control" required></div>
+                    <div class="form-group"><label>Min Level</label><input type="number" name="min_level" id="item-min" class="form-control" required></div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:1rem;">
+                    <button type="button" class="btn btn-danger" onclick="UI.closeModal('modal-item')">Cancel</button>
+                    <button type="submit" class="btn btn-success">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * NEXUS ENTERPRISE HIMS - CORE LOGIC
+         */
+
+        const App = {
+            init: function() {
+                this.initDB();
+                this.seedDataIfEmpty();
+                UI.init();
+                Logic.refreshAll();
+            },
+
+            initDB: function() {
+                alasql('CREATE LOCALSTORAGE DATABASE IF NOT EXISTS nexus_v2');
+                alasql('ATTACH LOCALSTORAGE DATABASE nexus_v2');
+                alasql('USE nexus_v2');
+            },
+
+            resetDB: function() {
+                if(confirm("FULL RESET: This will delete all data and reload demo data. Continue?")) {
+                    localStorage.removeItem('nexus_v2');
+                    location.reload();
+                }
+            },
+
+            seedDataIfEmpty: function() {
+                const tables = alasql('SHOW TABLES FROM nexus_v2');
+                if (tables.length === 0) {
+                    console.log("Initializing Fresh Database...");
+                    
+                    // 1. STRUCTURE
+                    alasql('CREATE TABLE suppliers (id INT AUTO_INCREMENT, name STRING, contact STRING)');
+                    alasql('CREATE TABLE inventory (id INT AUTO_INCREMENT, name STRING, category STRING, qty INT, unit STRING, cost MONEY, min_level INT, supplier_id INT)');
+                    alasql('CREATE TABLE recipes (id INT AUTO_INCREMENT, name STRING, sell_price MONEY)');
+                    alasql('CREATE TABLE recipe_ingredients (recipe_id INT, inventory_id INT, qty_needed FLOAT)');
+                    alasql('CREATE TABLE transactions (id INT AUTO_INCREMENT, type STRING, details STRING, amount MONEY, timestamp DATETIME)');
+                    alasql('CREATE TABLE po (id INT AUTO_INCREMENT, supplier_id INT, status STRING, total MONEY, items STRING, date DATETIME)');
+                    alasql('CREATE TABLE integrations (id INT, name STRING, type STRING, status STRING, last_sync STRING)');
+
+                    // 2. SUPPLIERS
+                    alasql('INSERT INTO suppliers (name, contact) VALUES ("Global Foods Inc", "orders@global.com"), ("PureClean Supplies", "sales@pureclean.com"), ("Vineyard Estates", "wine@vineyard.com"), ("TechSys Hardware", "support@techsys.com"), ("Fresh Farm Co", "delivery@freshfarm.com")');
+
+                    // 3. INVENTORY (20+ Items)
+                    const items = [
+                        ["Wagyu Beef", "Food", 45, "kg", 25.00, 20, 1], ["Potatoes", "Food", 200, "kg", 0.50, 50, 5], 
+                        ["Tomatoes", "Food", 80, "kg", 1.20, 30, 5], ["Lettuce", "Food", 60, "head", 0.80, 20, 5],
+                        ["Burger Buns", "Food", 120, "pcs", 0.30, 50, 1], ["Cheddar Cheese", "Food", 40, "kg", 8.00, 10, 1],
+                        ["Vodka (Premium)", "Beverage", 15, "btl", 18.00, 10, 3], ["Gin", "Beverage", 12, "btl", 15.00, 8, 3],
+                        ["Tonic Water", "Beverage", 100, "can", 0.60, 40, 1], ["Merlot Wine", "Beverage", 30, "btl", 12.00, 15, 3],
+                        ["Shampoo Mini", "Housekeeping", 500, "btl", 0.40, 100, 2], ["Soap Bar", "Housekeeping", 600, "pcs", 0.20, 150, 2],
+                        ["Bath Towel", "Linen", 150, "pcs", 6.50, 50, 2], ["Bed Sheet (King)", "Linen", 80, "pcs", 12.00, 30, 2],
+                        ["Light Bulb LED", "Maintenance", 40, "pcs", 3.00, 20, 4], ["Cleaning Chemical", "Housekeeping", 25, "L", 5.00, 10, 2],
+                        ["Salmon Fillet", "Food", 20, "kg", 18.00, 15, 1], ["Avocado", "Food", 50, "pcs", 1.50, 20, 5],
+                        ["Coffee Beans", "Food", 30, "kg", 14.00, 15, 1], ["Milk", "Food", 40, "L", 1.20, 20, 5]
+                    ];
+                    items.forEach(i => alasql('INSERT INTO inventory (name, category, qty, unit, cost, min_level, supplier_id) VALUES (?,?,?,?,?,?,?)', i));
+
+                    // 4. RECIPES
+                    alasql('INSERT INTO recipes (name, sell_price) VALUES ("Classic Burger", 18.00), ("Salmon Salad", 24.00), ("Gin Tonic", 12.00), ("Steak Dinner", 45.00), ("Latte", 6.00)');
+
+                    // 5. INGREDIENTS (Mapping)
+                    // Burger: 0.2kg Beef, 1 Bun, 0.1kg Tomato, 0.1kg Lettuce, 0.05kg Cheese
+                    alasql('INSERT INTO recipe_ingredients VALUES (1,1,0.2), (1,5,1), (1,3,0.1), (1,4,1), (1,6,0.05)');
+                    // Salmon Salad: 0.2kg Salmon, 0.1kg Lettuce, 0.5 Avocado, 0.1kg Tomato
+                    alasql('INSERT INTO recipe_ingredients VALUES (2,17,0.2), (2,4,1), (2,18,0.5), (2,3,0.1)');
+                    // Gin Tonic: 0.05 Gin, 1 Tonic
+                    alasql('INSERT INTO recipe_ingredients VALUES (3,8,0.05), (3,9,1)');
+                    // Steak: 0.3 Beef, 0.2 Potato
+                    alasql('INSERT INTO recipe_ingredients VALUES (4,1,0.3), (4,2,0.2)');
+                    // Latte: 0.02 Coffee, 0.2 Milk
+                    alasql('INSERT INTO recipe_ingredients VALUES (5,19,0.02), (5,20,0.2)');
+
+                    // 6. INTEGRATIONS
+                    alasql('INSERT INTO integrations VALUES (1, "Micros Oracle", "POS", "Connected", "Just now"), (2, "Opera Cloud", "PMS", "Syncing", "2 mins ago"), (3, "UberEats", "Delivery", "Error", "1 hour ago"), (4, "QuickBooks", "Accounting", "Connected", "10 mins ago")');
+
+                    // 7. GENERATE 30 DAYS OF HISTORY (Crucial for Reports)
+                    console.log("Generating 30 days of history...");
+                    const today = new Date();
+                    for (let i = 30; i >= 0; i--) {
+                        const date = new Date(today);
+                        date.setDate(date.getDate() - i);
+                        const dateStr = date.toISOString();
+
+                        // Random Sales
+                        for(let j=0; j < Math.floor(Math.random() * 5); j++) {
+                            alasql('INSERT INTO transactions (type, details, amount, timestamp) VALUES ("SALE", "Simulated Sale", ?, ?)', 
+                            [15 + Math.random() * 50, dateStr]);
+                        }
+                        
+                        // Random Waste (less frequent)
+                        if(Math.random() > 0.7) {
+                            alasql('INSERT INTO transactions (type, details, amount, timestamp) VALUES ("WASTE", "Spoilage/Damage", ?, ?)', 
+                            [-(Math.random() * 20), dateStr]);
+                        }
+
+                        // Random PO History
+                        if(Math.random() > 0.8) {
+                            alasql('INSERT INTO po (supplier_id, status, total, items, date) VALUES (?, "Completed", ?, "Auto-Restock", ?)', 
+                            [1 + Math.floor(Math.random()*4), 100 + Math.random()*400, dateStr]);
+                        }
+                    }
+                }
+            }
+        };
+
+        const Logic = {
+            refreshAll: function() {
+                UI.renderDashboard();
+                UI.renderInventory();
+                UI.renderRecipes();
+                UI.renderPO();
+                UI.renderReports();
+                UI.renderIntegrations();
+                UI.populateSelects();
+            },
+
+            logTransaction: function(type, details, amount) {
+                const now = new Date().toISOString();
+                alasql('INSERT INTO transactions (type, details, amount, timestamp) VALUES (?,?,?,?)', [type, details, amount, now]);
+            },
+
+            // Inventory Logic
+            saveItem: function(e) {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const id = document.getElementById('item-id').value;
+                
+                if(id) {
+                    alasql('UPDATE inventory SET name=?, category=?, qty=?, unit=?, cost=?, min_level=?, supplier_id=? WHERE id=?', 
+                        [fd.get('name'), fd.get('category'), parseInt(fd.get('qty')), fd.get('unit'), parseFloat(fd.get('cost')), parseInt(fd.get('min_level')), parseInt(fd.get('supplier')), parseInt(id)]);
+                    UI.showToast("Item Updated", "success");
+                } else {
+                    alasql('INSERT INTO inventory (name, category, qty, unit, cost, min_level, supplier_id) VALUES (?,?,?,?,?,?,?)', 
+                        [fd.get('name'), fd.get('category'), parseInt(fd.get('qty')), fd.get('unit'), parseFloat(fd.get('cost')), parseInt(fd.get('min_level')), parseInt(fd.get('supplier'))]);
+                    UI.showToast("Item Added", "success");
+                }
+                UI.closeModal('modal-item');
+                this.refreshAll();
+            },
+
+            deleteItem: function(id) {
+                if(confirm('Delete item?')) {
+                    alasql('DELETE FROM inventory WHERE id=?', [id]);
+                    this.refreshAll();
+                }
+            },
+
+            // Purchasing Logic
+            createAutoPO: function() {
+                const lowStock = alasql('SELECT * FROM inventory WHERE qty < min_level');
+                if(lowStock.length === 0) return UI.showToast("No items below minimum level.", "success");
+
+                let count = 0;
+                lowStock.forEach(i => {
+                    // Check if pending PO exists
+                    const pending = alasql('SELECT * FROM po WHERE items LIKE ? AND status="Pending"', [`%${i.name}%`]);
+                    if(pending.length === 0) {
+                        const orderQty = i.min_level * 3; 
+                        const cost = orderQty * i.cost;
+                        alasql('INSERT INTO po (supplier_id, status, total, items, date) VALUES (?, "Pending", ?, ?, ?)', 
+                            [i.supplier_id, cost, `${i.name} (${orderQty} ${i.unit})`, new Date().toISOString()]);
+                        count++;
+                    }
+                });
+                
+                if(count > 0) UI.showToast(`${count} POs Generated`, "success");
+                else UI.showToast("POs already exist for low stock items.", "warning");
+                this.refreshAll();
+            },
+
+            receivePO: function(poID) {
+                const po = alasql('SELECT * FROM po WHERE id=?', [poID])[0];
+                if(po.status !== "Pending") return;
+
+                // Parse item name from string (simplified for demo)
+                const itemName = po.items.split(' (')[0]; 
+                const item = alasql('SELECT * FROM inventory WHERE name=?', [itemName])[0];
+                
+                if(item) {
+                    // Extract qty rough logic
+                    const qtyMatch = po.items.match(/\((\d+)/);
+                    const qty = qtyMatch ? parseInt(qtyMatch[1]) : 10;
+                    
+                    alasql('UPDATE inventory SET qty = qty + ? WHERE id=?', [qty, item.id]);
+                    alasql('UPDATE po SET status="Received" WHERE id=?', [poID]);
+                    this.logTransaction("RECEIVE", `PO #${poID}: ${itemName}`, 0);
+                    UI.showToast("PO Received & Stock Updated", "success");
+                    this.refreshAll();
+                }
+            },
+
+            manualReceive: function() {
+                const id = document.getElementById('rec-item-select').value;
+                const qty = parseInt(document.getElementById('rec-qty').value);
+                if(!id || !qty) return UI.showToast("Invalid Input", "danger");
+
+                alasql('UPDATE inventory SET qty = qty + ? WHERE id = ?', [qty, parseInt(id)]);
+                const item = alasql('SELECT name FROM inventory WHERE id = ?', [parseInt(id)])[0];
+                
+                this.logTransaction("RECEIVE", `Manual: ${item.name}`, 0);
+                UI.showToast(`Received ${qty} ${item.name}`, "success");
+                document.getElementById('rec-qty').value = "";
+                this.refreshAll();
+            },
+
+            exportCSV: function() {
+                const data = alasql('SELECT * FROM inventory');
+                let csv = "ID,Name,Category,Qty,Unit,Cost,TotalValue\n";
+                data.forEach(row => {
+                    csv += `${row.id},${row.name},${row.category},${row.qty},${row.unit},${row.cost},${(row.qty*row.cost).toFixed(2)}\n`;
+                });
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `inventory_export_${new Date().getTime()}.csv`;
+                a.click();
+            }
+        };
+
+        const Sim = {
+            sale: function() {
+                // Pick random recipe
+                const recipes = alasql('SELECT * FROM recipes');
+                const r = recipes[Math.floor(Math.random() * recipes.length)];
+                
+                // Check ingredients
+                const ingredients = alasql('SELECT * FROM recipe_ingredients WHERE recipe_id=?', [r.id]);
+                let possible = true;
+                ingredients.forEach(ing => {
+                    const stock = alasql('SELECT qty FROM inventory WHERE id=?', [ing.inventory_id])[0].qty;
+                    if(stock < ing.qty_needed) possible = false;
+                });
+
+                if(possible) {
+                    ingredients.forEach(ing => {
+                        alasql('UPDATE inventory SET qty = qty - ? WHERE id=?', [ing.qty_needed, ing.inventory_id]);
+                    });
+                    Logic.logTransaction("SALE", `Sold: ${r.name}`, r.sell_price);
+                    UI.showToast(`Sold ${r.name} (+$${r.sell_price})`, "success");
+                } else {
+                    UI.showToast(`OOS: ${r.name}`, "danger");
+                }
+                Logic.refreshAll();
+            },
+
+            waste: function() {
+                const items = alasql('SELECT * FROM inventory WHERE category="Food"');
+                const item = items[Math.floor(Math.random() * items.length)];
+                const qty = 1 + Math.floor(Math.random() * 3);
+                
+                if(item.qty >= qty) {
+                    alasql('UPDATE inventory SET qty = qty - ? WHERE id=?', [qty, item.id]);
+                    const loss = qty * item.cost;
+                    Logic.logTransaction("WASTE", `Spoiled: ${item.name}`, -loss);
+                    UI.showToast(`Logged Waste: ${item.name}`, "warning");
+                    Logic.refreshAll();
+                }
+            },
+
+            checkIn: function() {
+                // Deduct 1 shampoo, 1 soap, 2 towels
+                const sets = 1;
+                alasql('UPDATE inventory SET qty = qty - 1 WHERE name="Shampoo Mini"');
+                alasql('UPDATE inventory SET qty = qty - 1 WHERE name="Soap Bar"');
+                alasql('UPDATE inventory SET qty = qty - 2 WHERE name="Bath Towel"');
+                Logic.logTransaction("CHECK-IN", "Room Amenities", 0);
+                UI.showToast("Room Checked In (Amenities Deducted)", "primary");
+                Logic.refreshAll();
+            },
+
+            delivery: function() {
+                const item = alasql('SELECT * FROM inventory ORDER BY RAND() LIMIT 1')[0];
+                alasql('UPDATE inventory SET qty = qty + 10 WHERE id=?', [item.id]);
+                Logic.logTransaction("RECEIVE", `Delivery: ${item.name}`, 0);
+                UI.showToast("Truck Unloaded", "success");
+                Logic.refreshAll();
+            }
+        };
+
+        const UI = {
+            charts: {},
+
+            init: function() {
+                window.router = (route) => {
+                    document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+                    document.getElementById(route).classList.add('active');
+                    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+                    event.target.classList.add('active');
+                    if(route === 'reports') this.renderReports(); // Force redraw charts
+                };
+            },
+
+            showToast: function(msg, type) {
+                const t = document.createElement('div');
+                t.className = 'toast';
+                t.style.borderLeftColor = `var(--${type})`;
+                t.innerHTML = `<i class="fa-solid fa-info-circle"></i> ${msg}`;
+                document.getElementById('toast-container').appendChild(t);
+                setTimeout(() => t.remove(), 3000);
+            },
+
+            openItemModal: (id = null) => {
+                document.getElementById('modal-item').style.display = 'flex';
+                document.getElementById('item-id').value = "";
+                if(id) {
+                    const item = alasql('SELECT * FROM inventory WHERE id=?', [id])[0];
+                    document.getElementById('item-id').value = item.id;
+                    document.getElementById('item-name').value = item.name;
+                    document.getElementById('item-category').value = item.category;
+                    document.getElementById('item-supplier').value = item.supplier_id;
+                    document.getElementById('item-qty').value = item.qty;
+                    document.getElementById('item-unit').value = item.unit;
+                    document.getElementById('item-cost').value = item.cost;
+                    document.getElementById('item-min').value = item.min_level;
+                    document.getElementById('modal-title').innerText = "Edit Item";
+                } else {
+                    document.getElementById('modal-title').innerText = "Add Item";
+                    document.querySelector('form').reset();
+                }
+                Logic.refreshAll();
+            },
+            closeModal: (id) => document.getElementById(id).style.display = 'none',
+
+            renderDashboard: function() {
+                // KPIs
+                const invVal = alasql('SELECT SUM(qty*cost) as v FROM inventory')[0].v || 0;
+                // Revenue (last 30 days)
+                const revenue = alasql('SELECT SUM(amount) as v FROM transactions WHERE type="SALE"')[0].v || 0;
+                const lowStock = alasql('SELECT COUNT(*) as c FROM inventory WHERE qty < min_level')[0].c || 0;
+                const waste = alasql('SELECT COUNT(*) as c FROM transactions WHERE type="WASTE"')[0].c || 0;
+
+                document.getElementById('kpi-value').innerText = `$${invVal.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+                document.getElementById('kpi-revenue').innerText = `$${revenue.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+                document.getElementById('kpi-lowstock').innerText = lowStock;
+                document.getElementById('kpi-waste').innerText = waste;
+
+                // Live Feed
+                const txs = alasql('SELECT * FROM transactions ORDER BY id DESC LIMIT 8');
+                document.querySelector('#dash-tx-table tbody').innerHTML = txs.map(t => `
+                    <tr>
+                        <td><span class="badge" style="background:rgba(255,255,255,0.1)">${t.type}</span></td>
+                        <td>${t.details}</td>
+                        <td style="color:${t.amount > 0 ? 'var(--success)' : (t.amount < 0 ? 'var(--danger)' : 'white')}">
+                            ${t.amount ? '$'+t.amount.toFixed(2) : '-'}
+                        </td>
+                        <td style="color:var(--text-muted); font-size:0.8rem">${new Date(t.timestamp).toLocaleTimeString()}</td>
+                    </tr>
+                `).join('');
+
+                // Chart
+                const cats = alasql('SELECT category, SUM(qty) as q FROM inventory GROUP BY category');
+                this.renderChart('chart-cat-dist', 'doughnut', {
+                    labels: cats.map(c => c.category),
+                    datasets: [{
+                        data: cats.map(c => c.q),
+                        backgroundColor: ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                });
+            },
+
+            renderInventory: function() {
+                const search = document.getElementById('inv-search').value.toLowerCase();
+                const data = alasql('SELECT i.*, s.name as supplier FROM inventory i JOIN suppliers s ON i.supplier_id = s.id ORDER BY i.category');
+                
+                document.querySelector('#inv-table tbody').innerHTML = data.filter(i => i.name.toLowerCase().includes(search)).map(i => `
+                    <tr>
+                        <td style="font-weight:600; color:white">${i.name}</td>
+                        <td>${i.category}</td>
+                        <td>${i.qty}</td>
+                        <td>${i.unit}</td>
+                        <td>$${i.cost.toFixed(2)}</td>
+                        <td>$${(i.qty * i.cost).toFixed(2)}</td>
+                        <td>${i.qty < i.min_level ? '<span class="badge badge-low">Low Stock</span>' : '<span class="badge badge-ok">Good</span>'}</td>
+                        <td>
+                            <button class="btn btn-primary btn-sm" onclick="UI.openItemModal(${i.id})"><i class="fa-solid fa-pen"></i></button>
+                            <button class="btn btn-danger btn-sm" onclick="Logic.deleteItem(${i.id})"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            },
+
+            renderRecipes: function() {
+                const recipes = alasql('SELECT * FROM recipes');
+                document.querySelector('#recipe-table tbody').innerHTML = recipes.map(r => {
+                    const cost = alasql('SELECT SUM(ri.qty_needed * i.cost) as c FROM recipe_ingredients ri JOIN inventory i ON ri.inventory_id = i.id WHERE ri.recipe_id=?', [r.id])[0].c || 0;
+                    const margin = r.sell_price > 0 ? ((r.sell_price - cost) / r.sell_price * 100) : 0;
+                    
+                    return `
+                    <tr onclick="UI.showRecipeDetails(${r.id}, '${r.name}', ${cost}, ${r.sell_price})" style="cursor:pointer">
+                        <td style="font-weight:600">${r.name}</td>
+                        <td>$${r.sell_price.toFixed(2)}</td>
+                        <td>$${cost.toFixed(2)}</td>
+                        <td><span class="badge" style="background:${margin>70?'rgba(16,185,129,0.2)':'rgba(245,158,11,0.2)'}; color:${margin>70?'var(--success)':'var(--warning)'}">${margin.toFixed(1)}%</span></td>
+                    </tr>`;
+                }).join('');
+            },
+
+            showRecipeDetails: function(id, name, cost, price) {
+                const ings = alasql('SELECT i.name, ri.qty_needed, i.unit, i.cost FROM recipe_ingredients ri JOIN inventory i ON ri.inventory_id = i.id WHERE ri.recipe_id=?', [id]);
+                const profit = price - cost;
+                
+                let html = `<h3 style="color:white; margin-bottom:10px;">${name} Analysis</h3>`;
+                html += `<div style="margin-bottom:10px; padding:10px; background:rgba(0,0,0,0.2); border-radius:6px;">
+                            <div class="flex-between"><span>Sell Price:</span> <strong style="color:var(--success)">$${price.toFixed(2)}</strong></div>
+                            <div class="flex-between"><span>Total Cost:</span> <strong style="color:var(--danger)">$${cost.toFixed(2)}</strong></div>
+                            <div class="flex-between" style="margin-top:5px; border-top:1px solid rgba(255,255,255,0.1); padding-top:5px;"><span>Net Profit:</span> <strong style="color:var(--primary)">$${profit.toFixed(2)}</strong></div>
+                        </div>`;
+                html += `<h4>Ingredients:</h4><ul style="list-style:none; margin-top:5px;">`;
+                ings.forEach(ing => {
+                    html += `<li style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05)">
+                                <span>${ing.name}</span> 
+                                <span>${ing.qty_needed} ${ing.unit} ($${(ing.qty_needed*ing.cost).toFixed(2)})</span>
+                             </li>`;
+                });
+                html += `</ul>`;
+                document.getElementById('recipe-details').innerHTML = html;
+            },
+
+            renderPO: function() {
+                const data = alasql('SELECT p.*, s.name as supplier FROM po p JOIN suppliers s ON p.supplier_id = s.id ORDER BY p.id DESC');
+                document.querySelector('#po-table tbody').innerHTML = data.map(p => `
+                    <tr>
+                        <td>#${p.id}</td>
+                        <td>${p.supplier}</td>
+                        <td>${p.items}</td>
+                        <td>$${p.total.toFixed(2)}</td>
+                        <td><span class="badge ${p.status==='Pending'?'badge-pending':'badge-ok'}">${p.status}</span></td>
+                        <td>${new Date(p.date).toLocaleDateString()}</td>
+                        <td>
+                            ${p.status === 'Pending' ? `<button class="btn btn-sm btn-success" onclick="Logic.receivePO(${p.id})">Receive</button>` : '<i class="fa-solid fa-check" style="color:var(--success)"></i>'}
+                        </td>
+                    </tr>
+                `).join('');
+            },
+
+            renderReports: function() {
+                // BUG FIX: Ensure data exists before reducing for charts
+                const sales = alasql('SELECT * FROM transactions WHERE type="SALE"');
+                const waste = alasql('SELECT * FROM transactions WHERE type="WASTE"');
+                
+                // Group Sales by Day (Last 7 Days)
+                const days = [];
+                const values = [];
+                for(let i=6; i>=0; i--) {
+                    const d = new Date(); d.setDate(d.getDate() - i);
+                    const dayStr = d.toLocaleDateString('en-US', {weekday:'short'});
+                    days.push(dayStr);
+                    
+                    // Simple filter by date string match (robust enough for demo)
+                    const dayTotal = sales.filter(s => new Date(s.timestamp).getDate() === d.getDate()).reduce((acc, curr) => acc + curr.amount, 0);
+                    values.push(dayTotal);
+                }
+
+                this.renderChart('chart-sales', 'line', {
+                    labels: days,
+                    datasets: [{
+                        label: 'Revenue ($)',
+                        data: values,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                });
+
+                // Waste by reason/details
+                const wasteMap = {};
+                waste.forEach(w => {
+                    // Extract item name from details string "Spoiled: [Name]"
+                    const name = w.details.split(': ')[1] || 'General';
+                    wasteMap[name] = (wasteMap[name] || 0) + 1;
+                });
+                
+                this.renderChart('chart-waste', 'bar', {
+                    labels: Object.keys(wasteMap),
+                    datasets: [{
+                        label: 'Incidents',
+                        data: Object.values(wasteMap),
+                        backgroundColor: '#ef4444'
+                    }]
+                });
+
+                // Full Log
+                const all = alasql('SELECT * FROM transactions ORDER BY timestamp DESC LIMIT 100');
+                document.querySelector('#report-table tbody').innerHTML = all.map(t => `
+                    <tr>
+                        <td>${t.id}</td>
+                        <td>${t.type}</td>
+                        <td>${t.details}</td>
+                        <td>$${Math.abs(t.amount).toFixed(2)}</td>
+                        <td>${new Date(t.timestamp).toLocaleString()}</td>
+                    </tr>
+                `).join('');
+            },
+
+            renderIntegrations: function() {
+                const ints = alasql('SELECT * FROM integrations');
+                document.getElementById('integrations-list').innerHTML = ints.map(i => `
+                    <div class="card">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                            <div>
+                                <h3 style="color:white; font-size:1.1rem;">${i.name}</h3>
+                                <span style="font-size:0.8rem; color:var(--text-muted)">${i.type}</span>
+                            </div>
+                            <div style="background:rgba(255,255,255,0.05); padding:8px; border-radius:50%;">
+                                <i class="fa-solid fa-plug"></i>
+                            </div>
+                        </div>
+                        <div style="margin-top:1.5rem; display:flex; justify-content:space-between; align-items:center;">
+                            <span class="badge" style="background:${i.status==='Connected'?'rgba(16,185,129,0.2)':(i.status==='Syncing'?'rgba(59,130,246,0.2)':'rgba(239,68,68,0.2)')}; color:${i.status==='Connected'?'var(--success)':(i.status==='Syncing'?'var(--primary)':'var(--danger)')}">
+                                ${i.status === 'Syncing' ? '<i class="fa-solid fa-rotate fa-spin"></i> ' : ''}${i.status}
+                            </span>
+                            <span style="font-size:0.75rem; color:var(--text-muted)">Sync: ${i.last_sync}</span>
+                        </div>
+                    </div>
+                `).join('');
+            },
+
+            populateSelects: function() {
+                const sups = alasql('SELECT * FROM suppliers');
+                const items = alasql('SELECT * FROM inventory ORDER BY name');
+                
+                const sOpts = sups.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+                document.getElementById('item-supplier').innerHTML = sOpts;
+                
+                const iOpts = items.map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+                document.getElementById('rec-item-select').innerHTML = iOpts;
+            },
+
+            renderChart: function(id, type, data) {
+                if(this.charts[id]) this.charts[id].destroy(); // DESTROY OLD CHART INSTANCE
+                const ctx = document.getElementById(id).getContext('2d');
+                
+                Chart.defaults.color = '#94a3b8';
+                Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+                
+                this.charts[id] = new Chart(ctx, {
+                    type: type,
+                    data: data,
+                    options: { 
+                        responsive: true, 
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: type !== 'bar' } } 
+                    }
+                });
+            }
+        };
+
+        // Boot
+        window.onload = App.init.bind(App);
+    </script>
+</body>
+</html>
